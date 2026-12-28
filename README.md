@@ -5,16 +5,17 @@ The Epistles reformatted in a Python like way based on Paul's nested thoughts
 There are two ways to read these files. Both keep the parents of the line you are on pinned to the top of the screen.
 
 ## The reader page
-1. open reader.html in Chrome or Edge
-2. click "Open a letter" and choose a file, or drop one onto the page
+1. go to https://jonotopo.github.io/code_syntax_epistles/
+2. choose Ephesians or Galatians, or click "Open your own file" (it stays on your computer)
 3. scroll to read, and click any pinned line to jump back to it
 4. to find a verse, type it in "Go to verse" (eg. 4:17) and press enter
 
 Every parent line is pinned as long as it fits on the screen. If some don't fit, make the text smaller.
 If the file has verse references, they are shown in a column on the left,
 once where each verse starts and on every pinned line.
-In Chrome and Edge the page updates when you save the file in another editor.
+In Chrome and Edge the page updates when you save your own file in another editor.
 In other browsers, open the file again to see your changes.
+You can also open reader.html straight from this folder, but then only your own files are listed.
 
 ## VScode's sticky scrolling feature
 To enable scrolling for more than 4 lines:

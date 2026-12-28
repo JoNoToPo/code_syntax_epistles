@@ -21,9 +21,11 @@
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 15px/1.4 "Segoe UI", system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
-header button { font: inherit; color: inherit; background: var(--pin); border: 1px solid var(--line); border-radius: 5px; padding: 4px 11px; cursor: pointer; }
+header button, select, #empty button { font: inherit; color: inherit; background: var(--pin); border: 1px solid var(--line); border-radius: 5px; padding: 4px 11px; cursor: pointer; }
 header label { display: flex; align-items: center; gap: 6px; }
-#name { font-weight: 600; }
+#letter { font-weight: 600; max-width: 16em; }
+#empty button { font-size: 17px; padding: 8px 18px; margin: 20px 4px 0; }
+footer { padding: 5px 14px; border-top: 1px solid var(--line); color: var(--soft); font-size: 12px; }
 #status { margin-left: auto; color: var(--soft); font-variant-numeric: tabular-nums; }
 main { position: relative; flex: 1; min-height: 0; }
 #scroll { position: absolute; inset: 0; overflow-y: auto; font: var(--size)/1.5 Georgia, Cambria, serif; }
@@ -56,9 +58,9 @@ i { color: var(--soft); font-size: .88em; }
 </head>
 <body>
 <header>
-  <button id="open">Open a letter</button>
+  <select id="letter" aria-label="Letter"></select>
+  <button id="open">Open your own file</button>
   <button id="again" hidden></button>
-  <span id="name"></span>
   <form id="find" hidden><label for="verse">Go to verse</label><input id="verse" placeholder="4:17" autocomplete="off" spellcheck="false"></form>
   <label>Text <button id="smaller" aria-label="Smaller text">−</button><button id="larger" aria-label="Larger text">+</button></label>
   <label>Indent <input id="indent" type="range" min="0.4" max="2.4" step="0.2"></label>
@@ -70,8 +72,9 @@ i { color: var(--soft); font-size: .88em; }
 <main>
   <div id="scroll" tabindex="0" aria-label="Letter"><div id="text"></div><div id="tail"></div></div>
   <div id="pins"></div>
-  <div id="empty"><div><h1>Open a letter to start reading</h1><p>Choose a file such as ephesians.txt, or drop one here. Every parent of the line you are on stays pinned at the top.</p></div></div>
+  <div id="empty"><div><h1>Choose a letter to start reading</h1><p>Every parent of the line you are on stays pinned at the top. You can also open your own file, or drop one here. It stays on your computer.</p><div id="books"></div></div></div>
 </main>
+<footer id="credit" hidden>Text based on the ESV® Bible, © 2001 by Crossway. The layout, brackets and notes are not part of the ESV.</footer>
 <input id="file" type="file" accept=".txt,text/plain" hidden>
 <script>
 "use strict";
@@ -199,7 +202,6 @@ function show(name, source, keepPlace) {
   const at = keepPlace ? Number(pins.dataset.now || 0) : 0;
   lines = parse(source);
   text.replaceChildren(...lines.map(l => (l.el = row(l, "div"))));
-  $("name").textContent = name;
   document.title = name + " – Epistle reader";
   $("empty").hidden = true;
   const numbered = lines.some(l => l.verse);
@@ -211,15 +213,66 @@ function show(name, source, keepPlace) {
   if (!keepPlace) box.focus();
 }
 
+// The letters published next to this page. A page opened straight from disk
+// isn't allowed to read its neighbours, so there only your own files are listed.
+const books = location.protocol === "file:" ? {} : { ephesians: "Ephesians", galatians: "Galatians" };
+const own = new Map();   // files opened on this visit: name -> file handle, or its text
+let turn = 0;            // so a slow download can't replace a later choice
+
+function choose(id) {
+  const option = (value, label) => new Option(label, value, false, value === id);
+  const group = (label, options) => { const g = document.createElement("optgroup"); g.label = label; g.append(...options); return g; };
+  const all = [];
+  if (!id) { const o = option("", "Choose a letter"); o.selected = o.disabled = true; all.push(o); }
+  if (Object.keys(books).length) all.push(group("Letters", Object.entries(books).map(([k, v]) => option(k, v))));
+  if (own.size) all.push(group("Your files", [...own.keys()].map(n => option("own:" + n, n))));
+  $("letter").replaceChildren(...all);
+  $("letter").hidden = !id && !Object.keys(books).length;
+  $("letter").dataset.id = id;
+  $("credit").hidden = !Object.hasOwn(books, id);
+  history.replaceState(null, "", Object.hasOwn(books, id) ? "#" + id : location.pathname + location.search);
+}
+
+async function useBook(id) {
+  const mine = ++turn;
+  const answer = await fetch(id + ".txt", { cache: "no-cache" });
+  if (!answer.ok) throw new Error(books[id] + " is not available (" + answer.status + ")");
+  const source = await answer.text();
+  if (mine !== turn) return;
+  handle = null;
+  choose(id);
+  show(books[id], source);
+}
 async function useHandle(h) {
+  const mine = ++turn;
   const f = await h.getFile();
   const source = await f.text();
+  if (mine !== turn) return;
   handle = h; stamp = f.lastModified;
   $("again").hidden = true;
+  own.set(f.name, h);
+  choose("own:" + f.name);
   show(f.name, source);
   remember(h);
 }
-async function useFile(f) { const source = await f.text(); handle = null; show(f.name, source); }
+function useText(name, source) { turn++; handle = null; own.set(name, source); choose("own:" + name); show(name, source); }
+async function useFile(f) { useText(f.name, await f.text()); }
+$("letter").onchange = async e => {
+  const id = e.target.value, name = id.slice(4), before = e.target.dataset.id;
+  try {
+    if (Object.hasOwn(books, id)) await useBook(id);
+    else if (typeof own.get(name) === "string") useText(name, own.get(name));
+    else await useHandle(own.get(name));
+  } catch (err) { choose(before); failed(err); }
+};
+$("books").append(...Object.entries(books).map(([id, label]) => {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.onclick = () => useBook(id).catch(failed);
+  return b;
+}));
+const linked = () => { const id = location.hash.slice(1); if (Object.hasOwn(books, id) && $("letter").dataset.id !== id) useBook(id).catch(failed); };
+addEventListener("hashchange", linked);
 const failed = e => { if (e.name !== "AbortError") $("status").textContent = "Couldn’t open that file: " + e.message; };
 
 $("open").onclick = async () => {
@@ -268,7 +321,7 @@ async function remember(h) {
   try {
     const store = (await db()).transaction("files").objectStore("files");
     const h = await new Promise((ok, no) => { const r = store.get("last"); r.onsuccess = () => ok(r.result); r.onerror = no; });
-    if (!h || handle || lines.length) return;
+    if (!h || handle) return;
     $("again").textContent = "Reopen " + h.name;
     $("again").hidden = false;
     $("again").onclick = async () => {
@@ -304,7 +357,10 @@ box.addEventListener("scroll", draw, { passive: true });
 pins.addEventListener("click", e => { const el = e.target.closest(".row"); if (el) { goTo(Number(el.dataset.n)); box.focus(); } });
 pins.addEventListener("wheel", e => { box.scrollTop += e.deltaMode ? e.deltaY * 24 : e.deltaY; }, { passive: true });
 new ResizeObserver(() => { if (lines.length) { const at = Number(pins.dataset.now || 0); measure(); goTo(at); draw(); } }).observe(box);
+const start = location.hash.slice(1);
+choose("");
 apply();
+if (Object.hasOwn(books, start)) useBook(start).catch(failed);
 </script>
 </body>
 </html>
