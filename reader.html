@@ -15,6 +15,7 @@
   --line: light-dark(#d9d4c8, #343a42);
   --size: 17px;
   --unit: 1.6em;
+  --gut: 0em;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -28,10 +29,16 @@ main { position: relative; flex: 1; min-height: 0; }
 #scroll { position: absolute; inset: 0; overflow-y: auto; font: var(--size)/1.5 Georgia, Cambria, serif; }
 #pins { position: absolute; top: 0; left: 0; overflow: hidden; background: var(--pin); box-shadow: 0 1px 0 var(--line), 0 5px 12px #0002; font: var(--size)/1.5 Georgia, Cambria, serif; }
 .row {
+  position: relative;
   display: block; width: 100%; margin: 0; border: 0; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere;
-  padding: 0 16px 0 calc(16px + var(--in) * var(--unit) + 1.2em); text-indent: -1.2em; min-height: 1.5em;
-  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px var(--unit)) 16px 0 / calc(var(--in) * var(--unit)) 100% no-repeat;
+  padding: 0 16px 0 calc(16px + var(--gut) + var(--in) * var(--unit) + 1.2em); text-indent: -1.2em; min-height: 1.5em;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px var(--unit)) calc(16px + var(--gut)) 0 / calc(var(--in) * var(--unit)) 100% no-repeat;
 }
+.row span { position: absolute; left: 12px; text-indent: 0; font: .72em/2.08 "Segoe UI", system-ui, sans-serif; color: var(--soft); font-variant-numeric: tabular-nums; user-select: none; }
+body.refs { --gut: 3.4em; }
+body:not(.refs) .row span, #text .same span { display: none; }   /* pinned lines always show theirs */
+form { display: flex; align-items: center; gap: 6px; }
+form input { width: 5.5em; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; }
 #pins .row { cursor: pointer; }
 #pins .row:hover { text-decoration: underline; text-underline-offset: 3px; }
 #pins .past { color: var(--soft); }
@@ -52,10 +59,12 @@ i { color: var(--soft); font-size: .88em; }
   <button id="open">Open a letter</button>
   <button id="again" hidden></button>
   <span id="name"></span>
+  <form id="find" hidden><label for="verse">Go to verse</label><input id="verse" placeholder="4:17" autocomplete="off" spellcheck="false"></form>
   <label>Text <button id="smaller" aria-label="Smaller text">−</button><button id="larger" aria-label="Larger text">+</button></label>
   <label>Indent <input id="indent" type="range" min="0.4" max="2.4" step="0.2"></label>
   <label><input id="key" type="checkbox"> Key words</label>
   <label><input id="notes" type="checkbox"> Notes</label>
+  <label id="refsLabel" hidden><input id="refs" type="checkbox"> Verses</label>
   <span id="status" title="Parent lines of the first line below the pinned area"></span>
 </header>
 <main>
@@ -74,13 +83,19 @@ let handle = null, stamp = 0;
 /* ---------- reading the format ---------- */
 function parse(source) {
   const stack = [], out = [];
+  let last = null;   // the verse most recently started
   source.replace(/^\uFEFF/, "").split(/\r?\n/).forEach((full, n) => {
     const raw = full.replace(/\t/g, "    ").trimEnd();
-    const words = raw.trimStart();
-    const indent = raw.length - words.length;
-    if (!words) { out.push({ words, indent: 0, parents: null }); return; }
+    const body = raw.trimStart();
+    const indent = raw.length - body.length;
+    const ref = body.match(/\s*\{(\d+):(\d+)(?:-(\d+))?\}$/);   // {4:17} or {1:4-5} ends the line
+    const words = ref ? body.slice(0, ref.index) : body;
+    const verse = ref && { chapter: +ref[1], from: +ref[2], to: +(ref[3] || ref[2]) };
+    if (!body) { out.push({ words, indent: 0, parents: null }); return; }
     while (stack.length && out[stack.at(-1)].indent >= indent) stack.pop();
-    out.push({ words, indent, parents: [...stack] });
+    const starts = !!verse && (!last || verse.chapter !== last.chapter || verse.to > last.to);
+    if (starts) last = verse;
+    out.push({ words, verse, starts, indent, parents: [...stack] });
     stack.push(n);
   });
   return out;
@@ -114,6 +129,12 @@ function row(line, tag) {
   const el = document.createElement(tag);
   el.className = "row";
   el.style.setProperty("--in", line.indent / 4);
+  if (line.verse) {
+    if (!line.starts) el.classList.add("same");
+    const { chapter, from, to } = line.verse, ref = document.createElement("span");
+    ref.textContent = `${chapter}:${from}` + (to > from ? "–" + to : "");
+    el.append(ref);
+  }
   fill(el, line.words);
   return el;
 }
@@ -157,13 +178,21 @@ function draw() {
   pins.style.height = room + "px";
   pins.dataset.now = now;
   const count = mine.size;
-  $("status").textContent = `Line ${now + 1} · ${count} parent${count === 1 ? "" : "s"}` + (drop ? ` (top ${drop} don’t fit)` : "");
+  $("status").textContent = (lines[now].verse ? lines[now].el.querySelector("span").textContent + " · " : "") + `Line ${now + 1} · ${count} parent${count === 1 ? "" : "s"}` + (drop ? ` (top ${drop} don’t fit)` : "");
 }
 
 function goTo(n) {
   const l = lines[n];
   if (l) box.scrollTop = l.top - Math.min(l.need, box.clientHeight * 0.8);
 }
+
+$("find").onsubmit = e => {
+  e.preventDefault();
+  const m = $("verse").value.match(/^\s*(\d+)\s*[:. ]\s*(\d+)\s*$/);
+  const n = m ? lines.findIndex(l => l.verse && l.verse.chapter === +m[1] && l.verse.from <= +m[2] && l.verse.to >= +m[2]) : -1;
+  if (n < 0) { $("status").textContent = m ? `No verse ${m[1]}:${m[2]} in this file` : "Type a verse like 4:17"; return; }
+  goTo(n); box.focus();
+};
 
 /* ---------- loading ---------- */
 function show(name, source, keepPlace) {
@@ -173,6 +202,9 @@ function show(name, source, keepPlace) {
   $("name").textContent = name;
   document.title = name + " – Epistle reader";
   $("empty").hidden = true;
+  const numbered = lines.some(l => l.verse);
+  $("find").hidden = $("refsLabel").hidden = !numbered;
+  document.body.classList.toggle("refs", numbered && prefs.refs);
   measure();
   if (keepPlace) goTo(Math.min(at, lines.length - 1)); else box.scrollTop = 0;
   draw();
@@ -246,7 +278,7 @@ async function remember(h) {
 })();
 
 /* ---------- settings ---------- */
-const prefs = { size: 17, unit: 1.6, key: true, notes: true };
+const prefs = { size: 17, unit: 1.6, key: true, notes: true, refs: true };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem("epistle-reader") || "{}")); } catch { }
 function apply() {
   const at = Number(pins.dataset.now || 0);
@@ -254,6 +286,8 @@ function apply() {
   document.documentElement.style.setProperty("--unit", prefs.unit + "em");
   document.body.classList.toggle("no-key", !prefs.key);
   document.body.classList.toggle("no-notes", !prefs.notes);
+  document.body.classList.toggle("refs", prefs.refs && lines.some(l => l.verse));
+  $("refs").checked = prefs.refs;
   $("indent").value = prefs.unit; $("key").checked = prefs.key; $("notes").checked = prefs.notes;
   try { localStorage.setItem("epistle-reader", JSON.stringify(prefs)); } catch { }
   if (lines.length) { measure(); goTo(at); draw(); }
@@ -263,6 +297,8 @@ $("larger").onclick = () => { prefs.size = Math.min(32, prefs.size + 1); apply()
 $("indent").oninput = e => { prefs.unit = Number(e.target.value); apply(); };
 $("key").onchange = e => { prefs.key = e.target.checked; apply(); };
 $("notes").onchange = e => { prefs.notes = e.target.checked; apply(); };
+
+$("refs").onchange = e => { prefs.refs = e.target.checked; apply(); };
 
 box.addEventListener("scroll", draw, { passive: true });
 pins.addEventListener("click", e => { const el = e.target.closest(".row"); if (el) { goTo(Number(el.dataset.n)); box.focus(); } });

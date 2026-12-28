@@ -8,8 +8,11 @@ There are two ways to read these files. Both keep the parents of the line you ar
 1. open reader.html in Chrome or Edge
 2. click "Open a letter" and choose a file, or drop one onto the page
 3. scroll to read, and click any pinned line to jump back to it
+4. to find a verse, type it in "Go to verse" (eg. 4:17) and press enter
 
 Every parent line is pinned as long as it fits on the screen. If some don't fit, make the text smaller.
+If the file has verse references, they are shown in a column on the left,
+once where each verse starts and on every pinned line.
 In Chrome and Edge the page updates when you save the file in another editor.
 In other browsers, open the file again to see your changes.
 
@@ -81,11 +84,11 @@ This is pair of [two really long sentences]
     These sentences should have all of [the information needed] 
         to understand [the style guide instructions].
 
-The lines above now gramatically flow no matter how you read them: 
-if you read right through lines 61-66
-or lines 61, 62, 63, 64 
-or lines 61, 62, 64 
-or lines 61, 65, 66
+The lines above now grammatically flow no matter how you read them (counting the first line of the example as line 1): 
+if you read right through lines 1-6
+or lines 1, 2, 3, 4 
+or lines 1, 2, 4 
+or lines 1, 5, 6
 
 7. Lists start with numbers, go to letters then roman numerals.
 Lists should still follow style guide 6 and make grammatical sense if read in other orders.
@@ -126,5 +129,14 @@ eg. (from Ephesians 3)
 For this reason [I, Paul, a prisoner of Christ Jesus] on behalf of you Gentiles— ((picked back up in 3:14))
     ...
 For this reason I bow my knees before [the Father] ((ties back to 3:1: picks up the sentence Paul broke off there))
+
+10. End every line with its chapter and verse in {curly brackets}.
+The reference goes at the end because sticky scrolling uses the spaces at the start of a line.
+If a line covers more than one verse, give the range.
+Skip the reference when reading a line aloud or checking that it makes grammatical sense.
+eg. (from Ephesians 1)
+even as [he chose us in him] before [the foundation of the world] {1:4}
+        , that we should be [holy and blameless] before [him]. {1:4}
+    1. In love he [predestined us] {1:4-5}
 
 ((That's the last style guideline!))
