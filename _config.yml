@@ -1,0 +1,5 @@
+# Keep the letters off the published site
+exclude:
+  - "*.txt"
+  - archive
+  - README.md

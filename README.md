@@ -6,7 +6,7 @@ There are two ways to read these files. Both keep the parents of the line you ar
 
 ## The reader page
 1. go to https://jonotopo.github.io/code_syntax_epistles/
-2. choose Ephesians or Galatians, or click "Open your own file" (it stays on your computer)
+2. click "Open your own file" and choose a letter, or drop one onto the page (it stays on your computer)
 3. scroll to read, and click any pinned line to jump back to it
 4. to find a verse, type it in "Go to verse" (eg. 4:17) and press enter
 
@@ -15,7 +15,7 @@ If the file has verse references, they are shown in a column on the left,
 once where each verse starts and on every pinned line.
 In Chrome and Edge the page updates when you save your own file in another editor.
 In other browsers, open the file again to see your changes.
-You can also open reader.html straight from this folder, but then only your own files are listed.
+You can also open reader.html straight from this folder.
 
 ## VScode's sticky scrolling feature
 To enable scrolling for more than 4 lines:

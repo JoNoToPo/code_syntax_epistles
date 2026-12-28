@@ -72,7 +72,7 @@ i { color: var(--soft); font-size: .88em; }
 <main>
   <div id="scroll" tabindex="0" aria-label="Letter"><div id="text"></div><div id="tail"></div></div>
   <div id="pins"></div>
-  <div id="empty"><div><h1>Choose a letter to start reading</h1><p>Every parent of the line you are on stays pinned at the top. You can also open your own file, or drop one here. It stays on your computer.</p><div id="books"></div></div></div>
+  <div id="empty"><div><h1>Open a letter to start reading</h1><p>Every parent of the line you are on stays pinned at the top. Open a text file, or drop one here. It stays on your computer.</p><div id="books"></div></div></div>
 </main>
 <footer id="credit" hidden>Text based on the ESV® Bible, © 2001 by Crossway. The layout, brackets and notes are not part of the ESV.</footer>
 <input id="file" type="file" accept=".txt,text/plain" hidden>
@@ -213,9 +213,11 @@ function show(name, source, keepPlace) {
   if (!keepPlace) box.focus();
 }
 
-// The letters published next to this page. A page opened straight from disk
-// isn't allowed to read its neighbours, so there only your own files are listed.
-const books = location.protocol === "file:" ? {} : { ephesians: "Ephesians", galatians: "Galatians" };
+// Letters published next to this page, e.g. { ephesians: "Ephesians" } for ephesians.txt.
+// Empty until there is permission to publish them; _config.yml also keeps the .txt files off the site.
+// A page opened straight from disk isn't allowed to read its neighbours, so there none are listed.
+const published = {};
+const books = location.protocol === "file:" ? {} : published;
 const own = new Map();   // files opened on this visit: name -> file handle, or its text
 let turn = 0;            // so a slow download can't replace a later choice
 
