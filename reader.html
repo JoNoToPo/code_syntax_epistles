@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epistle reader</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbfaf7, #15171a);
+  --pin: light-dark(#efece4, #1f2328);
+  --ink: light-dark(#24221e, #dcdad4);
+  --soft: light-dark(#6b665c, #979ba3);
+  --key: light-dark(#8a3b12, #f0b27a);
+  --line: light-dark(#d9d4c8, #343a42);
+  --size: 17px;
+  --unit: 1.6em;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 15px/1.4 "Segoe UI", system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+header button { font: inherit; color: inherit; background: var(--pin); border: 1px solid var(--line); border-radius: 5px; padding: 4px 11px; cursor: pointer; }
+header label { display: flex; align-items: center; gap: 6px; }
+#name { font-weight: 600; }
+#status { margin-left: auto; color: var(--soft); font-variant-numeric: tabular-nums; }
+main { position: relative; flex: 1; min-height: 0; }
+#scroll { position: absolute; inset: 0; overflow-y: auto; font: var(--size)/1.5 Georgia, Cambria, serif; }
+#pins { position: absolute; top: 0; left: 0; overflow: hidden; background: var(--pin); box-shadow: 0 1px 0 var(--line), 0 5px 12px #0002; font: var(--size)/1.5 Georgia, Cambria, serif; }
+.row {
+  display: block; width: 100%; margin: 0; border: 0; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere;
+  padding: 0 16px 0 calc(16px + var(--in) * var(--unit) + 1.2em); text-indent: -1.2em; min-height: 1.5em;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px var(--unit)) 16px 0 / calc(var(--in) * var(--unit)) 100% no-repeat;
+}
+#pins .row { cursor: pointer; }
+#pins .row:hover { text-decoration: underline; text-underline-offset: 3px; }
+#pins .past { color: var(--soft); }
+b { color: var(--key); font-weight: 600; }
+.past b { color: inherit; }
+i { color: var(--soft); font-size: .88em; }
+.no-notes i { display: none; }
+.no-key b { color: inherit; font-weight: inherit; }
+#empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; background: var(--bg); }
+#empty h1 { font: 600 26px/1.3 Georgia, Cambria, serif; margin: 0 0 8px; }
+#empty p { margin: 0; color: var(--soft); max-width: 46ch; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--key); outline-offset: -2px; }
+</style>
+</head>
+<body>
+<header>
+  <button id="open">Open a letter</button>
+  <button id="again" hidden></button>
+  <span id="name"></span>
+  <label>Text <button id="smaller" aria-label="Smaller text">−</button><button id="larger" aria-label="Larger text">+</button></label>
+  <label>Indent <input id="indent" type="range" min="0.4" max="2.4" step="0.2"></label>
+  <label><input id="key" type="checkbox"> Key words</label>
+  <label><input id="notes" type="checkbox"> Notes</label>
+  <span id="status" title="Parent lines of the first line below the pinned area"></span>
+</header>
+<main>
+  <div id="scroll" tabindex="0" aria-label="Letter"><div id="text"></div><div id="tail"></div></div>
+  <div id="pins"></div>
+  <div id="empty"><div><h1>Open a letter to start reading</h1><p>Choose a file such as ephesians.txt, or drop one here. Every parent of the line you are on stays pinned at the top.</p></div></div>
+</main>
+<input id="file" type="file" accept=".txt,text/plain" hidden>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const box = $("scroll"), text = $("text"), pins = $("pins");
+let lines = [];          // {raw, indent, parents: [line numbers], el, top, height}
+let handle = null, stamp = 0;
+
+/* ---------- reading the format ---------- */
+function parse(source) {
+  const stack = [], out = [];
+  source.replace(/^\uFEFF/, "").split(/\r?\n/).forEach((full, n) => {
+    const raw = full.replace(/\t/g, "    ").trimEnd();
+    const words = raw.trimStart();
+    const indent = raw.length - words.length;
+    if (!words) { out.push({ words, indent: 0, parents: null }); return; }
+    while (stack.length && out[stack.at(-1)].indent >= indent) stack.pop();
+    out.push({ words, indent, parents: [...stack] });
+    stack.push(n);
+  });
+  return out;
+}
+
+// [key words] become <b>, ((notes)) become <i>; everything else is plain text
+function fill(el, words) {
+  let i = 0, plain = "", spot = el;
+  const flush = () => { if (plain) spot.append(plain); plain = ""; };
+  while (i < words.length) {
+    if (words.startsWith("((", i)) {
+      flush();
+      let j = i, depth = 0;
+      do { if (words[j] === "(") depth++; if (words[j] === ")") depth--; j++; } while (depth && j < words.length);
+      const note = document.createElement("i");
+      note.textContent = words.slice(i, j);
+      spot.append(note);
+      i = j;
+    } else if (words[i] === "[") {
+      flush();
+      const key = document.createElement("b");
+      spot.append(key); spot = key; i++;
+    } else if (words[i] === "]" && spot !== el) {
+      flush(); spot = spot.parentNode; i++;
+    } else plain += words[i++];
+  }
+  flush();
+}
+
+function row(line, tag) {
+  const el = document.createElement(tag);
+  el.className = "row";
+  el.style.setProperty("--in", line.indent / 4);
+  fill(el, line.words);
+  return el;
+}
+
+/* ---------- pinned parents ---------- */
+function measure() {
+  const origin = text.getBoundingClientRect().top;
+  for (const l of lines) { const r = l.el.getBoundingClientRect(); l.top = r.top - origin; l.height = r.height; }
+  for (const l of lines) l.need = l.parents ? l.parents.reduce((sum, p) => sum + lines[p].height, 0) : 0;
+  // leave just enough space below to bring the last line up under its parents
+  const last = lines.findLast(l => l.parents);
+  if (!last) return;
+  const view = box.clientHeight, below = text.getBoundingClientRect().height - last.top;
+  $("tail").style.height = Math.max(0, view - below - Math.min(last.need, view * 0.8)) + "px";
+  draw();
+}
+
+// The first line whose parents all fit above it is the line being read.
+// The space above it is filled with the parents of the line just before it,
+// so finished thoughts slide away one at a time instead of vanishing at once.
+function draw() {
+  if (!lines.length) return;
+  const y = box.scrollTop, cap = box.clientHeight * 0.8;
+  const now = lines.findIndex(l => l.parents && l.top - y >= Math.min(l.need, cap) - 1);
+  if (now < 0) return;
+  let before = now - 1;
+  while (before >= 0 && !lines[before].parents) before--;
+  const chain = before < 0 ? [] : [...lines[before].parents, before];
+  const room = Math.max(0, lines[now].top - y);
+  const mine = new Set(lines[now].parents);
+  let need = lines[now].need, drop = 0;
+  while (need > cap && drop < lines[now].parents.length) need -= lines[lines[now].parents[drop++]].height;
+
+  pins.replaceChildren(...chain.slice(drop).map(n => {
+    const el = row(lines[n], "button");
+    el.dataset.n = n;
+    if (!mine.has(n)) { el.classList.add("past"); el.tabIndex = -1; }
+    return el;
+  }));
+  pins.style.width = box.clientWidth + "px";
+  pins.style.height = room + "px";
+  pins.dataset.now = now;
+  const count = mine.size;
+  $("status").textContent = `Line ${now + 1} · ${count} parent${count === 1 ? "" : "s"}` + (drop ? ` (top ${drop} don’t fit)` : "");
+}
+
+function goTo(n) {
+  const l = lines[n];
+  if (l) box.scrollTop = l.top - Math.min(l.need, box.clientHeight * 0.8);
+}
+
+/* ---------- loading ---------- */
+function show(name, source, keepPlace) {
+  const at = keepPlace ? Number(pins.dataset.now || 0) : 0;
+  lines = parse(source);
+  text.replaceChildren(...lines.map(l => (l.el = row(l, "div"))));
+  $("name").textContent = name;
+  document.title = name + " – Epistle reader";
+  $("empty").hidden = true;
+  measure();
+  if (keepPlace) goTo(Math.min(at, lines.length - 1)); else box.scrollTop = 0;
+  draw();
+  if (!keepPlace) box.focus();
+}
+
+async function useHandle(h) {
+  const f = await h.getFile();
+  const source = await f.text();
+  handle = h; stamp = f.lastModified;
+  $("again").hidden = true;
+  show(f.name, source);
+  remember(h);
+}
+async function useFile(f) { const source = await f.text(); handle = null; show(f.name, source); }
+const failed = e => { if (e.name !== "AbortError") $("status").textContent = "Couldn’t open that file: " + e.message; };
+
+$("open").onclick = async () => {
+  if (!window.showOpenFilePicker) return $("file").click();
+  try { await useHandle((await showOpenFilePicker())[0]); } catch (e) { failed(e); }
+};
+$("file").onchange = e => { const f = e.target.files[0]; if (f) useFile(f).catch(failed); e.target.value = ""; };
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", async e => {
+  e.preventDefault();
+  const item = [...e.dataTransfer.items].find(i => i.kind === "file");
+  if (!item) return;
+  const f = item.getAsFile();
+  try {
+    const h = item.getAsFileSystemHandle ? await item.getAsFileSystemHandle().catch(() => null) : null;
+    if (h && h.kind === "file") await useHandle(h); else if (f) await useFile(f);
+  } catch (err) { failed(err); }
+});
+
+// Pick up saves made in another editor, keeping the reader's place
+let checking = false;
+setInterval(async () => {
+  if (!handle || checking) return;
+  checking = true;
+  const h = handle;
+  try {
+    const f = await h.getFile();
+    if (f.lastModified !== stamp) {
+      const source = await f.text();
+      if (h === handle) { stamp = f.lastModified; show(f.name, source, true); }
+    }
+  } catch { /* mid-save or moved: try again next time */ }
+  checking = false;
+}, 1000);
+
+// Remember the last file so it can be reopened with one click
+const db = () => new Promise((ok, no) => {
+  const r = indexedDB.open("epistle-reader", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("files");
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+async function remember(h) {
+  try { (await db()).transaction("files", "readwrite").objectStore("files").put(h, "last"); } catch { }
+}
+(async () => {
+  try {
+    const store = (await db()).transaction("files").objectStore("files");
+    const h = await new Promise((ok, no) => { const r = store.get("last"); r.onsuccess = () => ok(r.result); r.onerror = no; });
+    if (!h || handle || lines.length) return;
+    $("again").textContent = "Reopen " + h.name;
+    $("again").hidden = false;
+    $("again").onclick = async () => {
+      try { if (await h.requestPermission({ mode: "read" }) === "granted") await useHandle(h); } catch (e) { failed(e); }
+    };
+  } catch { }
+})();
+
+/* ---------- settings ---------- */
+const prefs = { size: 17, unit: 1.6, key: true, notes: true };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem("epistle-reader") || "{}")); } catch { }
+function apply() {
+  const at = Number(pins.dataset.now || 0);
+  document.documentElement.style.setProperty("--size", prefs.size + "px");
+  document.documentElement.style.setProperty("--unit", prefs.unit + "em");
+  document.body.classList.toggle("no-key", !prefs.key);
+  document.body.classList.toggle("no-notes", !prefs.notes);
+  $("indent").value = prefs.unit; $("key").checked = prefs.key; $("notes").checked = prefs.notes;
+  try { localStorage.setItem("epistle-reader", JSON.stringify(prefs)); } catch { }
+  if (lines.length) { measure(); goTo(at); draw(); }
+}
+$("smaller").onclick = () => { prefs.size = Math.max(10, prefs.size - 1); apply(); };
+$("larger").onclick = () => { prefs.size = Math.min(32, prefs.size + 1); apply(); };
+$("indent").oninput = e => { prefs.unit = Number(e.target.value); apply(); };
+$("key").onchange = e => { prefs.key = e.target.checked; apply(); };
+$("notes").onchange = e => { prefs.notes = e.target.checked; apply(); };
+
+box.addEventListener("scroll", draw, { passive: true });
+pins.addEventListener("click", e => { const el = e.target.closest(".row"); if (el) { goTo(Number(el.dataset.n)); box.focus(); } });
+pins.addEventListener("wheel", e => { box.scrollTop += e.deltaMode ? e.deltaY * 24 : e.deltaY; }, { passive: true });
+new ResizeObserver(() => { if (lines.length) { const at = Number(pins.dataset.now || 0); measure(); goTo(at); draw(); } }).observe(box);
+apply();
+</script>
+</body>
+</html>

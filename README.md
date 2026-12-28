@@ -2,13 +2,27 @@
 The Epistles reformatted in a Python like way based on Paul's nested thoughts
 
 # How to use:
-This resource is meant to be read using VScode's sticy scrolling feature.
+There are two ways to read these files. Both keep the parents of the line you are on pinned to the top of the screen.
+
+## The reader page
+1. open reader.html in Chrome or Edge
+2. click "Open a letter" and choose a file, or drop one onto the page
+3. scroll to read, and click any pinned line to jump back to it
+
+Every parent line is pinned as long as it fits on the screen. If some don't fit, make the text smaller.
+In Chrome and Edge the page updates when you save the file in another editor.
+In other browsers, open the file again to see your changes.
+
+## VScode's sticky scrolling feature
 To enable scrolling for more than 4 lines:
     1. go to settings by pressing "ctrl" and "," at the same time
     2. type "Sticky Scroll: Max Line Count"
-    3. replace the current number with a number greater or equal to 11
+    3. replace the current number with 20
 
-Enabling this will allow you at any point in the epistles to see Paul's thought process and what he is directly referencing when he says anything like "therefore" or "for". You will also be able to read a summary of his chain of thought so far by reading from the first line in the sticky scroller a the top of the page down to your current line.
+VScode also limits sticky lines to a quarter of the editor's height, so you may see fewer than 20.
+A taller window or smaller text will show more.
+
+Either way, this will allow you at any point in the epistles to see Paul's thought process and what he is directly referencing when he says anything like "therefore" or "for". You will also be able to read a summary of his chain of thought so far by reading from the first line in the sticky scroller a the top of the page down to your current line.
 
 # Style Guide
 We will use this sentence as our example sentence:
@@ -48,7 +62,9 @@ This is pair of two really long sentences that could
     These sentences should have all of the information needed 
         to understand the style guide instructions.
 
-5. The subject or emphasis of each line should be [bracketed] with [square brackets] if it has one.
+5. The key words of the argument should be [bracketed] with [square brackets].
+Most lines should not have any brackets, because if every line is emphasized then nothing stands out.
+The short example below has more brackets than a real passage should.
 eg.
 This is pair of [two really long sentences] that could
         , in theory, 
@@ -73,6 +89,7 @@ or lines 61, 65, 66
 
 7. Lists start with numbers, go to letters then roman numerals.
 Lists should still follow style guide 6 and make grammatical sense if read in other orders.
+When the text comes back to an earlier item, reuse its label with .5, then .6, .7 and so on (2, 2.5, 2.6 or a, a.5, a.6).
 eg. 
 Category:
     1. thing 1
@@ -99,4 +116,15 @@ This is pair of [two really long sentences]
             , in theory, 
         be split into [multiple lines]. 
     These sentences should have all of [the information needed] 
-        to understand [the style guide instructions]. ((That's the last style guideline!))
+        to understand [the style guide instructions]. ((This is a note!))
+
+9. If a line connects to more than one place, indent it under its main connection and note the others with ((ties back to ...)).
+Indentation can only give a line one parent, but Paul's thoughts often have several.
+Use verse references instead of line numbers, since line numbers change whenever the file is edited.
+If the connection points forward, use ((picked back up in ...)) on the earlier line.
+eg. (from Ephesians 3)
+For this reason [I, Paul, a prisoner of Christ Jesus] on behalf of you Gentiles— ((picked back up in 3:14))
+    ...
+For this reason I bow my knees before [the Father] ((ties back to 3:1: picks up the sentence Paul broke off there))
+
+((That's the last style guideline!))
